@@ -27,7 +27,7 @@ function routeBadgeStyle(route: IceRouteType): string {
     case "direct-lan":
       return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
     case "p2p-stun":
-      return "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300";
+      return "border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--brand-tint)]";
     case "turn-relay":
       return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
     default:
@@ -155,7 +155,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onPause}
-              className="inline-flex min-h-9 items-center rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+              className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
             >
               Pause
             </button>
@@ -164,7 +164,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onResume}
-              className="inline-flex min-h-9 items-center rounded-lg bg-[var(--brand-accent)] px-3.5 py-1.5 text-sm font-medium text-[var(--brand-accent-text)] transition-colors hover:bg-[var(--brand-accent-hover)]"
+              className="inline-flex min-h-9 items-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-3.5 py-1.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-sm transition-all hover:brightness-105"
             >
               Resume
             </button>
@@ -173,7 +173,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex min-h-9 items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+              className="inline-flex min-h-9 items-center rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
             >
               Cancel
             </button>
@@ -181,7 +181,6 @@ export function TransferProgressCard({
         </div>
       )}
 
-      {/* Polite status announcement for screen readers on terminal states */}
       <div role="status" aria-live="polite" className="visually-hidden">
         {snapshot.phase === "completed" || snapshot.phase === "error"
           ? snapshot.statusMessage

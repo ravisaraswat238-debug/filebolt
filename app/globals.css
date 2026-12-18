@@ -3,24 +3,29 @@
 :root {
   color-scheme: light dark;
 
-  --surface-page: light-dark(#f8fafc, #090d16);
-  --surface-card: light-dark(#ffffff, #111827);
-  --surface-subtle: light-dark(#f1f5f9, #182235);
-  --border-subtle: light-dark(#e2e8f0, #1f2937);
-  --border-strong: light-dark(#cbd5e1, #334155);
+  --surface-page: light-dark(#ffffff, #090b14);
+  --surface-card: light-dark(#ffffff, #111525);
+  --surface-subtle: light-dark(#f6f4ff, #171c30);
+  --surface-dropzone: light-dark(#f8f6ff, #15192b);
 
-  --text-primary: light-dark(#0f172a, #f8fafc);
-  --text-secondary: light-dark(#475569, #94a3b8);
+  --border-subtle: light-dark(#eae7f5, #232842);
+  --border-strong: light-dark(#d5cef5, #343b5c);
 
-  --brand-accent: light-dark(#2563eb, #3b82f6);
-  --brand-accent-hover: light-dark(#1d4ed8, #60a5fa);
+  --text-primary: light-dark(#0f1222, #f8fafc);
+  --text-secondary: light-dark(#525866, #9aa2b8);
+
+  /* Accessible electric violet matching reference aesthetic (>= 4.5:1 with white text) */
+  --brand-accent: light-dark(#5b3df5, #7357ff);
+  --brand-accent-bright: light-dark(#7048ff, #8b73ff);
+  --brand-accent-hover: light-dark(#4c2ee0, #8369ff);
   --brand-accent-text: #ffffff;
+  --brand-tint: light-dark(#6741ff, #a796ff);
 
-  --progress-track: light-dark(#e2e8f0, #1e293b);
-  --progress-fill: light-dark(#2563eb, #3b82f6);
+  --progress-track: light-dark(#ebe7fb, #222842);
+  --progress-fill: light-dark(#5b3df5, #7c62ff);
 
   accent-color: var(--brand-accent);
-  scrollbar-color: light-dark(#94a3b8, #475569) light-dark(#f1f5f9, #0f172a);
+  scrollbar-color: light-dark(#b4add6, #4b5275) light-dark(#f6f4ff, #0f1322);
 }
 
 @theme inline {
@@ -35,8 +40,16 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
+.bolt-page-glow {
+  background-image: radial-gradient(
+    ellipse 70% 45% at 50% -5%,
+    color-mix(in srgb, var(--brand-accent) 9%, transparent),
+    transparent 70%
+  );
+}
+
 ::selection {
-  background-color: color-mix(in srgb, var(--brand-accent) 28%, transparent);
+  background-color: color-mix(in srgb, var(--brand-accent) 24%, transparent);
 }
 
 :where(a:any-link, button, input, summary, [tabindex]):focus-visible {
@@ -82,14 +95,22 @@ progress.bolt-progress::-webkit-progress-bar {
 }
 
 progress.bolt-progress::-webkit-progress-value {
-  background: var(--progress-fill);
+  background: linear-gradient(
+    90deg,
+    var(--brand-accent),
+    var(--brand-accent-bright)
+  );
   border-radius: var(--progress-bar-radius);
   transition: inline-size 0.18s ease-out;
   animation: var(--progress-bar-animation, revert-rule);
 }
 
 progress.bolt-progress::-moz-progress-bar {
-  background: var(--progress-fill);
+  background: linear-gradient(
+    90deg,
+    var(--brand-accent),
+    var(--brand-accent-bright)
+  );
   border-radius: var(--progress-bar-radius);
   transition: inline-size 0.18s ease-out;
   animation: var(--progress-bar-animation, revert-rule);
