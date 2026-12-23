@@ -5,6 +5,8 @@ import {
   createTransferRecord,
   getUserById,
   listPendingIncomingTransfers,
+  touchUserLastSeen,
+  upsertUser,
   type TransferFileSummary,
 } from "@/lib/store";
 
@@ -12,6 +14,18 @@ export async function GET() {
   const session = await getCurrentSession();
   if (!session) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const existing = await getUserById(session.userId);
+  if (!existing) {
+    await upsertUser({
+      id: session.userId,
+      email: session.email,
+      name: session.name,
+      avatarUrl: session.avatarUrl,
+      authProvider: session.authProvider,
+    });
+  } else {
+    await touchUserLastSeen(session.userId);
   }
   const pending = await listPendingIncomingTransfers(session.userId);
   return Response.json({ pending });

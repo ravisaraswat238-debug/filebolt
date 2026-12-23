@@ -56,10 +56,23 @@ export interface TransferRequestRecord {
   };
 }
 
+interface MemorySignalMessage {
+  id: number;
+  roomCode: string;
+  fromPeer: string;
+  toPeer: string | null;
+  role: string;
+  type: string;
+  payload: unknown;
+  createdAt: number;
+}
+
 interface MemoryDb {
   usersById: Map<string, UserRecord>;
   usersByEmail: Map<string, string>;
   transfersById: Map<string, TransferRequestRecord>;
+  signalsByRoom: Map<string, MemorySignalMessage[]>;
+  signalSeq: number;
 }
 
 const globalForDb = globalThis as typeof globalThis & {
@@ -85,6 +98,8 @@ function getMemoryDb(): MemoryDb {
       usersById: new Map(),
       usersByEmail: new Map(),
       transfersById: new Map(),
+      signalsByRoom: new Map(),
+      signalSeq: 0,
     };
   }
   return globalForDb.__fileboltMemoryDb;
@@ -266,10 +281,13 @@ export async function searchUsersByEmail(
       .slice(0, 12);
   }
 
+  const nowMs = Date.now();
   return rows
     .map((user) => ({
       ...user,
-      online: isUserOnline(user.id),
+      online:
+        isUserOnline(user.id) ||
+        nowMs - Date.parse(user.lastSeenAt) < 45_000,
     }))
     .sort((a, b) => Number(b.online) - Number(a.online));
 }
@@ -412,4 +430,121 @@ export async function listPendingIncomingTransfers(
     .filter((t) => t.receiverId === receiverId && t.status === "pending")
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 10);
+}
+
+export interface StoredSignalRecord {
+  id: number;
+  roomCode: string;
+  fromPeer: string;
+  toPeer: string | null;
+  role: string;
+  type: string;
+  payload: unknown;
+}
+
+export async function saveSignalMessage(input: {
+  roomCode: string;
+  fromPeer: string;
+  toPeer?: string | null;
+  role: string;
+  type: string;
+  payload?: unknown;
+}): Promise<StoredSignalRecord> {
+  if (hasDatabaseUrl()) {
+    const prisma = await getPrisma();
+    const row = await prisma.signalMessage.create({
+      data: {
+        roomCode: input.roomCode,
+        fromPeer: input.fromPeer,
+        toPeer: input.toPeer ?? null,
+        role: input.role,
+        type: input.type,
+        payloadJson: (input.payload ?? null) as Prisma.InputJsonValue,
+      },
+    });
+    return {
+      id: row.id,
+      roomCode: row.roomCode,
+      fromPeer: row.fromPeer,
+      toPeer: row.toPeer,
+      role: row.role,
+      type: row.type,
+      payload: row.payloadJson,
+    };
+  }
+
+  const mem = getMemoryDb();
+  mem.signalSeq += 1;
+  const item: MemorySignalMessage = {
+    id: mem.signalSeq,
+    roomCode: input.roomCode,
+    fromPeer: input.fromPeer,
+    toPeer: input.toPeer ?? null,
+    role: input.role,
+    type: input.type,
+    payload: input.payload ?? null,
+    createdAt: Date.now(),
+  };
+  const existing = mem.signalsByRoom.get(input.roomCode) ?? [];
+  existing.push(item);
+  if (existing.length > 200) {
+    existing.splice(0, existing.length - 200);
+  }
+  mem.signalsByRoom.set(input.roomCode, existing);
+  return {
+    id: item.id,
+    roomCode: item.roomCode,
+    fromPeer: item.fromPeer,
+    toPeer: item.toPeer,
+    role: item.role,
+    type: item.type,
+    payload: item.payload,
+  };
+}
+
+export async function listSignalMessagesSince(input: {
+  roomCode: string;
+  recipientPeerId: string;
+  afterId: number;
+}): Promise<StoredSignalRecord[]> {
+  if (hasDatabaseUrl()) {
+    const prisma = await getPrisma();
+    const rows = await prisma.signalMessage.findMany({
+      where: {
+        roomCode: input.roomCode,
+        id: { gt: input.afterId },
+        fromPeer: { not: input.recipientPeerId },
+        OR: [{ toPeer: null }, { toPeer: input.recipientPeerId }],
+      },
+      orderBy: { id: "asc" },
+      take: 50,
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      roomCode: row.roomCode,
+      fromPeer: row.fromPeer,
+      toPeer: row.toPeer,
+      role: row.role,
+      type: row.type,
+      payload: row.payloadJson,
+    }));
+  }
+
+  const list = getMemoryDb().signalsByRoom.get(input.roomCode) ?? [];
+  return list
+    .filter(
+      (msg) =>
+        msg.id > input.afterId &&
+        msg.fromPeer !== input.recipientPeerId &&
+        (!msg.toPeer || msg.toPeer === input.recipientPeerId),
+    )
+    .map((msg) => ({
+      id: msg.id,
+      roomCode: msg.roomCode,
+      fromPeer: msg.fromPeer,
+      toPeer: msg.toPeer,
+      role: msg.role,
+      type: msg.type,
+      payload: msg.payload,
+    }));
 }

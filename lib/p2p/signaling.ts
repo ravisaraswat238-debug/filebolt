@@ -1,4 +1,9 @@
-import type { PeerRole, RoomPeer, SignalEnvelope, SignalMessageType } from "@/lib/p2p/types";
+import type {
+  PeerRole,
+  RoomPeer,
+  SignalEnvelope,
+  SignalMessageType,
+} from "@/lib/p2p/types";
 
 export interface SignalClientCallbacks {
   onJoined?: (peers: RoomPeer[]) => void;
@@ -8,9 +13,22 @@ export interface SignalClientCallbacks {
   onError?: (error: string) => void;
 }
 
+interface PolledSignalMessage {
+  id: number;
+  roomCode: string;
+  fromPeer: string;
+  toPeer: string | null;
+  role: PeerRole;
+  type: SignalMessageType;
+  payload: unknown;
+}
+
 export class SignalClient {
   private eventSource: EventSource | null = null;
+  private pollTimer: ReturnType<typeof setInterval> | null = null;
   private closed = false;
+  private lastSeenId = 0;
+  private seenIds = new Set<number>();
 
   constructor(
     private readonly room: string,
@@ -53,15 +71,60 @@ export class SignalClient {
     source.addEventListener("signal", (event) => {
       const envelope = JSON.parse(
         (event as MessageEvent<string>).data,
-      ) as SignalEnvelope;
-      this.callbacks.onSignal?.(envelope);
+      ) as SignalEnvelope & { id?: number };
+      this.deliverSignal(envelope, envelope.id);
     });
 
-    source.onerror = () => {
-      if (!this.closed && source.readyState === EventSource.CLOSED) {
-        this.callbacks.onError?.("Signaling stream disconnected.");
+    // Hybrid polling ensures signaling works across serverless instances (e.g. Vercel).
+    void this.pollMessages();
+    this.pollTimer = setInterval(() => {
+      void this.pollMessages();
+    }, 900);
+  }
+
+  private deliverSignal(envelope: SignalEnvelope, messageId?: number): void {
+    if (this.closed) return;
+    if (typeof messageId === "number") {
+      if (this.seenIds.has(messageId)) return;
+      this.seenIds.add(messageId);
+      if (messageId > this.lastSeenId) {
+        this.lastSeenId = messageId;
       }
-    };
+    }
+    this.callbacks.onSignal?.(envelope);
+  }
+
+  private async pollMessages(): Promise<void> {
+    if (this.closed) return;
+    try {
+      const params = new URLSearchParams({
+        mode: "poll",
+        room: this.room,
+        peerId: this.peerId,
+        role: this.role,
+        afterId: String(this.lastSeenId),
+      });
+      const res = await fetch(`/api/signal?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { messages?: PolledSignalMessage[] };
+      for (const msg of data.messages ?? []) {
+        this.deliverSignal(
+          {
+            room: msg.roomCode,
+            from: msg.fromPeer,
+            to: msg.toPeer ?? undefined,
+            role: msg.role,
+            type: msg.type,
+            payload: msg.payload,
+          },
+          msg.id,
+        );
+      }
+    } catch {
+      // Transient polling errors are ignored; next tick retries.
+    }
   }
 
   async send(
@@ -93,6 +156,10 @@ export class SignalClient {
   disconnect(): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
     this.eventSource?.close();
     this.eventSource = null;
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { usePresence } from "@/components/PresenceProvider";
 import { SessionHistoryList } from "@/components/SessionHistoryList";
 import { TransferProgressCard } from "@/components/TransferProgressCard";
@@ -34,6 +34,11 @@ export function SendWorkspace() {
   const [files, setFiles] = useState<SelectedFileItem[]>([]);
   const [isDragActive, setIsDragActive] = useState(false);
   const [activeTransferId, setActiveTransferId] = useState<string | null>(null);
+  const [polledTransferUpdate, setPolledTransferUpdate] = useState<{
+    id: string;
+    status: string;
+    receiverEmail: string;
+  } | null>(null);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [requestStateLabel, setRequestStateLabel] = useState<string | null>(
     null,
@@ -87,22 +92,73 @@ export function SendWorkspace() {
   }, [emailQuery]);
 
   useEffect(() => {
-    if (!lastStatusUpdate || lastStatusUpdate.id !== activeTransferId) return;
-    if (lastStatusUpdate.status === "declined") {
+    if (!activeTransferId) return;
+    let active = true;
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(
+          `/api/transfers/${encodeURIComponent(activeTransferId)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          transfer?: {
+            id: string;
+            status: string;
+            receiver: { email: string };
+          };
+        };
+        if (active && data.transfer && data.transfer.status !== "pending") {
+          setPolledTransferUpdate({
+            id: data.transfer.id,
+            status: data.transfer.status,
+            receiverEmail: data.transfer.receiver.email,
+          });
+        }
+      } catch {
+        // Retry on next tick.
+      }
+    };
+
+    const timer = setInterval(() => {
+      void pollStatus();
+    }, 2500);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [activeTransferId]);
+
+  const effectiveStatus = useMemo(
+    () =>
+      lastStatusUpdate && lastStatusUpdate.id === activeTransferId
+        ? {
+            id: lastStatusUpdate.id,
+            status: lastStatusUpdate.status,
+            receiverEmail: lastStatusUpdate.receiver.email,
+          }
+        : polledTransferUpdate && polledTransferUpdate.id === activeTransferId
+          ? polledTransferUpdate
+          : null,
+    [lastStatusUpdate, polledTransferUpdate, activeTransferId],
+  );
+
+  useEffect(() => {
+    if (!effectiveStatus) return;
+    if (effectiveStatus.status === "declined") {
       sessionRef.current?.cancel(
-        `${lastStatusUpdate.receiver.email} declined the transfer request.`,
+        `${effectiveStatus.receiverEmail} declined the transfer request.`,
       );
     }
-  }, [lastStatusUpdate, activeTransferId]);
+  }, [effectiveStatus]);
 
   const effectiveRequestStateLabel =
-    lastStatusUpdate && lastStatusUpdate.id === activeTransferId
-      ? lastStatusUpdate.status === "accepted"
-        ? `${lastStatusUpdate.receiver.email} accepted! Connecting WebRTC P2P…`
-        : lastStatusUpdate.status === "declined"
-          ? `${lastStatusUpdate.receiver.email} declined the transfer request.`
-          : requestStateLabel
-      : requestStateLabel;
+    effectiveStatus?.status === "accepted"
+      ? `${effectiveStatus.receiverEmail} accepted! Connecting WebRTC P2P…`
+      : effectiveStatus?.status === "declined"
+        ? `${effectiveStatus.receiverEmail} declined the transfer request.`
+        : requestStateLabel;
 
   const totalBytes = files.reduce((sum, item) => sum + item.file.size, 0);
   const isTransferActive =
@@ -138,6 +194,7 @@ export function SendWorkspace() {
   const handleSendTransferRequest = async () => {
     if (!selectedRecipient || files.length === 0) return;
     setRequestError(null);
+    setPolledTransferUpdate(null);
     setVerifiedMap({});
     sessionRef.current?.destroy();
 
@@ -204,6 +261,7 @@ export function SendWorkspace() {
     sessionRef.current?.destroy();
     sessionRef.current = null;
     setActiveTransferId(null);
+    setPolledTransferUpdate(null);
     setRequestError(null);
     setRequestStateLabel(null);
     setProgress(null);

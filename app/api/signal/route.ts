@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { PeerRole, RoomPeer, SignalEnvelope } from "@/lib/p2p/types";
+import { listSignalMessagesSince, saveSignalMessage } from "@/lib/store";
 
 interface PeerRegistration {
   peerId: string;
@@ -41,6 +42,7 @@ export async function GET(request: NextRequest) {
   const url = request.nextUrl;
   const room = normalizeRoomCode(url.searchParams.get("room"));
   const peerId = url.searchParams.get("peerId")?.trim();
+  const mode = url.searchParams.get("mode");
   const roleParam = url.searchParams.get("role");
   const role: PeerRole = roleParam === "receiver" ? "receiver" : "sender";
 
@@ -49,6 +51,16 @@ export async function GET(request: NextRequest) {
       { error: "Valid 'room' and 'peerId' query parameters are required." },
       { status: 400 },
     );
+  }
+
+  if (mode === "poll") {
+    const afterId = Number(url.searchParams.get("afterId") ?? "0") || 0;
+    const messages = await listSignalMessagesSince({
+      roomCode: room,
+      recipientPeerId: peerId,
+      afterId,
+    });
+    return Response.json({ messages });
   }
 
   const rooms = getRooms();
@@ -172,10 +184,19 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  const saved = await saveSignalMessage({
+    roomCode: room,
+    fromPeer: from,
+    toPeer: body.to ?? null,
+    role: body.role ?? "sender",
+    type: body.type,
+    payload: body.payload,
+  });
+
   const rooms = getRooms();
   const roomPeers = rooms.get(room);
   if (!roomPeers || roomPeers.size === 0) {
-    return Response.json({ ok: true, delivered: 0 });
+    return Response.json({ ok: true, delivered: 0, id: saved.id });
   }
 
   let delivered = 0;
@@ -183,6 +204,7 @@ export async function POST(request: NextRequest) {
     if (peer.peerId === from) continue;
     if (body.to && peer.peerId !== body.to) continue;
     peer.send("signal", {
+      id: saved.id,
       room,
       from,
       to: peer.peerId,
@@ -193,5 +215,5 @@ export async function POST(request: NextRequest) {
     delivered += 1;
   }
 
-  return Response.json({ ok: true, delivered });
+  return Response.json({ ok: true, delivered, id: saved.id });
 }

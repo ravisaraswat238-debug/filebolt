@@ -16,20 +16,17 @@ interface SignedSessionPayload extends SessionUser {
   exp: number;
 }
 
-const globalForAuth = globalThis as typeof globalThis & {
-  __fileboltEphemeralSecret?: string;
-};
-
 function getAuthSecret(): string {
   const configured = process.env.AUTH_SECRET?.trim();
   if (configured) return configured;
 
-  if (!globalForAuth.__fileboltEphemeralSecret) {
-    globalForAuth.__fileboltEphemeralSecret = crypto
-      .randomBytes(32)
-      .toString("hex");
-  }
-  return globalForAuth.__fileboltEphemeralSecret;
+  // Derive a consistent fallback across serverless instances until AUTH_SECRET is set.
+  const seed =
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL ||
+    process.env.GOOGLE_CLIENT_ID ||
+    "filebolt-local-dev-secret";
+  return crypto.createHash("sha256").update(`filebolt:${seed}`).digest("hex");
 }
 
 export function isGoogleOAuthConfigured(): boolean {

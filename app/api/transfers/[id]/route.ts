@@ -14,6 +14,29 @@ const ALLOWED_STATUSES: TransferStatus[] = [
   "cancelled",
 ];
 
+export async function GET(
+  _request: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const session = await getCurrentSession();
+  if (!session) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  const existing = await getTransferById(id);
+  if (!existing) {
+    return Response.json({ error: "Transfer not found." }, { status: 404 });
+  }
+  if (
+    existing.senderId !== session.userId &&
+    existing.receiverId !== session.userId
+  ) {
+    return Response.json({ error: "Forbidden." }, { status: 403 });
+  }
+  return Response.json({ transfer: existing });
+}
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },

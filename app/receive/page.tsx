@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { LoginCard } from "@/components/LoginCard";
-import { ReceiveWorkspace } from "@/components/ReceiveWorkspace";
-import { getCurrentSession } from "@/lib/auth/session";
+import { ReceiveGateView } from "@/components/AuthGateViews";
 
 export const metadata: Metadata = {
   title: "Receive Transfer | FileBolt",
@@ -15,14 +13,10 @@ async function ReceiveLoader({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const session = await getCurrentSession();
-  if (!session) {
-    return <LoginCard />;
-  }
   const params = await searchParams;
   const rawCode = params.code;
   const initialCode = Array.isArray(rawCode) ? rawCode[0] : (rawCode ?? "");
-  return <ReceiveWorkspace initialCode={initialCode} />;
+  return <ReceiveGateView initialCode={initialCode} />;
 }
 
 export default function ReceivePage({

@@ -40,3 +40,16 @@ model Transfer {
   @@index([receiverId, status])
   @@index([senderId, createdAt])
 }
+
+model SignalMessage {
+  id          Int      @id @default(autoincrement())
+  roomCode    String
+  fromPeer    String
+  toPeer      String?
+  role        String
+  type        String
+  payloadJson Json?
+  createdAt   DateTime @default(now())
+
+  @@index([roomCode, id])
+}

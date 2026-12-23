@@ -108,7 +108,29 @@ export function PresenceProvider({
       }
     });
 
+    let active = true;
+    const syncPending = async () => {
+      try {
+        const res = await fetch("/api/transfers", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          pending?: TransferRequestRecord[];
+        };
+        if (active && Array.isArray(data.pending)) {
+          setPendingTransfers(data.pending);
+        }
+      } catch {
+        // Transient network errors retry on next tick.
+      }
+    };
+
+    const pollTimer = setInterval(() => {
+      void syncPending();
+    }, 3000);
+
     return () => {
+      active = false;
+      clearInterval(pollTimer);
       source.close();
     };
   }, [user]);
