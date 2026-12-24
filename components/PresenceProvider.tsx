@@ -248,21 +248,36 @@ export function PresenceProvider({
     }
   }, [activeReceive]);
 
+  const revokeReceivedBlobs = useCallback((receiveState: ActiveIncomingReceive | null) => {
+    if (!receiveState) return;
+    for (const item of receiveState.receivedFiles) {
+      if (item.blobUrl) {
+        URL.revokeObjectURL(item.blobUrl);
+      }
+    }
+  }, []);
+
   const dismissActiveReceive = useCallback(() => {
     receiverRef.current?.destroy();
     receiverRef.current = null;
-    setActiveReceive(null);
-  }, []);
+    setActiveReceive((prev) => {
+      revokeReceivedBlobs(prev);
+      return null;
+    });
+  }, [revokeReceivedBlobs]);
 
   const logout = useCallback(async () => {
     receiverRef.current?.destroy();
     receiverRef.current = null;
-    setActiveReceive(null);
+    setActiveReceive((prev) => {
+      revokeReceivedBlobs(prev);
+      return null;
+    });
     setPendingTransfers([]);
     await fetch("/api/auth/logout", { method: "POST" });
     setUser(null);
     router.refresh();
-  }, [router]);
+  }, [router, revokeReceivedBlobs]);
 
   const visiblePendingTransfers = user ? pendingTransfers : [];
 

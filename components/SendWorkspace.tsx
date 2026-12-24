@@ -93,6 +93,18 @@ export function SendWorkspace() {
 
   useEffect(() => {
     if (!activeTransferId) return;
+    if (
+      lastStatusUpdate?.id === activeTransferId &&
+      lastStatusUpdate.status !== "pending"
+    ) {
+      return;
+    }
+    if (
+      polledTransferUpdate?.id === activeTransferId &&
+      polledTransferUpdate.status !== "pending"
+    ) {
+      return;
+    }
     let active = true;
     const pollStatus = async () => {
       try {
@@ -128,7 +140,7 @@ export function SendWorkspace() {
       active = false;
       clearInterval(timer);
     };
-  }, [activeTransferId]);
+  }, [activeTransferId, lastStatusUpdate, polledTransferUpdate]);
 
   const effectiveStatus = useMemo(
     () =>

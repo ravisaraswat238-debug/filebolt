@@ -282,7 +282,14 @@ export class ReceiverSession {
         if (pc.connectionState === "connected") {
           void this.refreshIceRoute();
         } else if (
-          (pc.connectionState === "failed" || pc.connectionState === "disconnected") &&
+          pc.connectionState === "disconnected" &&
+          !this.isCancelled &&
+          this.phase !== "completed"
+        ) {
+          this.statusMessage = "Connection interrupted, attempting recovery…";
+          this.emitProgress(true);
+        } else if (
+          pc.connectionState === "failed" &&
           !this.isCancelled &&
           this.phase !== "completed"
         ) {

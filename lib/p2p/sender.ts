@@ -245,7 +245,14 @@ export class SenderSession {
       if (pc.connectionState === "connected") {
         void this.refreshIceRoute();
       } else if (
-        (pc.connectionState === "failed" || pc.connectionState === "disconnected") &&
+        pc.connectionState === "disconnected" &&
+        !this.isCancelled &&
+        this.phase !== "completed"
+      ) {
+        this.statusMessage = "Connection interrupted, attempting recovery…";
+        this.emitProgress(true);
+      } else if (
+        pc.connectionState === "failed" &&
         !this.isCancelled &&
         this.phase !== "completed"
       ) {
@@ -370,6 +377,7 @@ export class SenderSession {
     if (!dc || dc.bufferedAmount <= HIGH_WATER_MARK) return;
 
     await new Promise<void>((resolve) => {
+      let pollId: ReturnType<typeof setInterval> | null = null;
       const onLow = () => {
         cleanup();
         resolve();
@@ -379,11 +387,21 @@ export class SenderSession {
         resolve();
       };
       const cleanup = () => {
+        if (pollId) {
+          clearInterval(pollId);
+          pollId = null;
+        }
         dc.removeEventListener("bufferedamountlow", onLow);
         dc.removeEventListener("close", onClose);
       };
       dc.addEventListener("bufferedamountlow", onLow, { once: true });
       dc.addEventListener("close", onClose, { once: true });
+      pollId = setInterval(() => {
+        if (this.isCancelled || dc.readyState !== "open" || dc.bufferedAmount <= LOW_WATER_MARK) {
+          cleanup();
+          resolve();
+        }
+      }, 150);
     });
   }
 
