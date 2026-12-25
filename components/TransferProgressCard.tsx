@@ -25,13 +25,13 @@ const PHASE_LABELS: Record<TransferProgressSnapshot["phase"], string> = {
 function routeBadgeStyle(route: IceRouteType): string {
   switch (route) {
     case "direct-lan":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300";
+      return "bg-[var(--brand-accent)]/15 text-[var(--text-primary)]";
     case "p2p-stun":
-      return "border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--brand-tint)]";
+      return "bg-[var(--surface-subtle)] text-[var(--brand-tint)]";
     case "turn-relay":
-      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300";
+      return "bg-[var(--text-primary)] text-white";
     default:
-      return "border-[var(--border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-secondary)]";
+      return "bg-[var(--surface-subtle)] text-[var(--text-secondary)]";
   }
 }
 
@@ -66,19 +66,19 @@ export function TransferProgressCard({
   return (
     <section
       aria-label="Live transfer telemetry"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-sm"
+      className="rounded-2xl bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:p-5"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
-            className={`h-2.5 w-2.5 rounded-full ${
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${
               snapshot.phase === "completed"
-                ? "bg-emerald-500"
+                ? "bg-[var(--brand-accent)]"
                 : snapshot.phase === "error"
-                  ? "bg-rose-500"
+                  ? "bg-[var(--text-primary)]"
                   : snapshot.phase === "paused"
-                    ? "bg-amber-500"
+                    ? "bg-[var(--text-secondary)]"
                     : "animate-pulse bg-[var(--brand-accent)]"
             }`}
           />
@@ -88,7 +88,7 @@ export function TransferProgressCard({
         </div>
 
         <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium ${routeBadgeStyle(
+          className={`inline-flex max-w-full items-center break-words rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium leading-tight sm:text-xs ${routeBadgeStyle(
             snapshot.iceRoute,
           )}`}
         >
@@ -96,7 +96,7 @@ export function TransferProgressCard({
         </span>
       </div>
 
-      <p className="mt-2 text-sm text-[var(--text-secondary)]">
+      <p className="mt-2 break-words text-sm text-[var(--text-secondary)]">
         {snapshot.statusMessage}
       </p>
 
@@ -104,11 +104,11 @@ export function TransferProgressCard({
         <div className="mb-1.5 flex items-baseline justify-between gap-2 text-xs">
           <label
             htmlFor={progressId}
-            className="truncate font-medium text-[var(--text-primary)]"
+            className="min-w-0 truncate font-medium text-[var(--text-primary)]"
           >
             {snapshot.currentFileName || "Transfer progress"}
           </label>
-          <span className="shrink-0 font-mono text-[var(--text-secondary)]">
+          <span className="shrink-0 font-mono tabular-nums text-[var(--text-secondary)]">
             {isIndeterminate ? "Connecting…" : `${percent}%`}
           </span>
         </div>
@@ -121,29 +121,29 @@ export function TransferProgressCard({
         />
       </div>
 
-      <dl className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-[var(--surface-subtle)] p-3 text-xs sm:grid-cols-4">
-        <div>
+      <dl className="mt-4 grid grid-cols-2 gap-2.5 rounded-xl bg-[var(--surface-subtle)] p-3 text-[11px] sm:grid-cols-4 sm:gap-3 sm:text-xs">
+        <div className="min-w-0">
           <dt className="text-[var(--text-secondary)]">Transferred</dt>
-          <dd className="mt-0.5 font-mono font-medium text-[var(--text-primary)]">
+          <dd className="mt-0.5 break-words font-mono font-medium tabular-nums text-[var(--text-primary)]">
             {formatBytes(snapshot.bytesTransferred)} /{" "}
             {formatBytes(snapshot.totalBytes)}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-[var(--text-secondary)]">Speed</dt>
-          <dd className="mt-0.5 font-mono font-medium text-[var(--text-primary)]">
+          <dd className="mt-0.5 font-mono font-medium tabular-nums text-[var(--text-primary)]">
             {formatSpeed(snapshot.speedBytesPerSec)}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-[var(--text-secondary)]">ETA</dt>
-          <dd className="mt-0.5 font-mono font-medium text-[var(--text-primary)]">
+          <dd className="mt-0.5 font-mono font-medium tabular-nums text-[var(--text-primary)]">
             {formatEta(snapshot.etaSeconds)}
           </dd>
         </div>
-        <div>
+        <div className="min-w-0">
           <dt className="text-[var(--text-secondary)]">Files</dt>
-          <dd className="mt-0.5 font-mono font-medium text-[var(--text-primary)]">
+          <dd className="mt-0.5 font-mono font-medium tabular-nums text-[var(--text-primary)]">
             {snapshot.activeFilesCompleted} / {snapshot.totalFiles}
           </dd>
         </div>
@@ -155,7 +155,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onPause}
-              className="inline-flex min-h-9 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-[var(--surface-subtle)] px-3.5 py-1.5 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--brand-accent)]/15 sm:min-h-9 sm:flex-none"
             >
               Pause
             </button>
@@ -164,7 +164,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onResume}
-              className="inline-flex min-h-9 items-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-3.5 py-1.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-sm transition-all hover:brightness-105"
+              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-3.5 py-1.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-sm transition-all hover:brightness-105 sm:min-h-9 sm:flex-none"
             >
               Resume
             </button>
@@ -173,7 +173,7 @@ export function TransferProgressCard({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex min-h-9 items-center rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-1.5 text-sm font-medium text-rose-700 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+              className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-[var(--text-primary)] px-3.5 py-1.5 text-sm font-medium text-white transition-colors hover:bg-[var(--text-primary)]/85 sm:min-h-9 sm:flex-none"
             >
               Cancel
             </button>

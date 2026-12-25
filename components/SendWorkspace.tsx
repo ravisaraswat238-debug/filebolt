@@ -199,8 +199,15 @@ export function SendWorkspace() {
     event.preventDefault();
     setIsDragActive(false);
     if (isTransferActive) return;
-    const extracted = await extractFilesFromDataTransfer(event.dataTransfer);
-    addSelectedFiles(extracted);
+    try {
+      const extracted = await extractFilesFromDataTransfer(event.dataTransfer);
+      addSelectedFiles(extracted);
+      setRequestError(null);
+    } catch {
+      setRequestError(
+        "Could not read one or more dropped files. Try using Select Files instead.",
+      );
+    }
   };
 
   const handleSendTransferRequest = async () => {
@@ -282,18 +289,19 @@ export function SendWorkspace() {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-7">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-7">
       {/* Centered Hero */}
       <section className="flex flex-col items-center pt-1 text-center">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--brand-tint)]">
-          Signed in as {user?.email} · Direct P2P Transfer
+        <p className="max-w-full break-words text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand-tint)] sm:tracking-[0.16em]">
+          Signed in as <span className="break-all">{user?.email}</span> · Direct
+          P2P Transfer
         </p>
 
-        <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl">
+        <h1 className="mt-2.5 text-[clamp(1.875rem,1.25rem+3vw,3rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--text-primary)] sm:mt-3">
           Send Files to Any User
         </h1>
 
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-4 sm:text-base">
           Search for a recipient by their{" "}
           <strong className="font-semibold text-[var(--text-primary)]">
             Gmail address
@@ -306,9 +314,9 @@ export function SendWorkspace() {
       {/* Step 1: Search & Select Recipient by Email */}
       <section
         aria-labelledby="recipient-step-heading"
-        className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.06)]"
+        className="rounded-[20px] bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:rounded-[24px] sm:p-5"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             id="recipient-step-heading"
             className="text-sm font-bold tracking-tight text-[var(--text-primary)]"
@@ -323,7 +331,7 @@ export function SendWorkspace() {
                 setEmailQuery("");
                 setSearchResults([]);
               }}
-              className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--brand-tint)] hover:bg-[var(--surface-subtle)]"
+              className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--brand-tint)] hover:bg-[var(--surface-subtle)]"
             >
               Change recipient
             </button>
@@ -331,38 +339,38 @@ export function SendWorkspace() {
         </div>
 
         {selectedRecipient ? (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--brand-accent)]/35 bg-[var(--surface-dropzone)] px-4 py-3">
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-sm font-bold text-white">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[var(--surface-dropzone)] px-3.5 py-3 sm:px-4">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-sm font-bold text-[var(--brand-accent-text)]">
                 {selectedRecipient.name.slice(0, 1).toUpperCase()}
               </span>
-              <div>
-                <p className="text-sm font-semibold text-[var(--text-primary)]">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                   {selectedRecipient.name}
                 </p>
-                <p className="font-mono text-xs text-[var(--text-secondary)]">
+                <p className="truncate font-mono text-xs text-[var(--text-secondary)]">
                   {selectedRecipient.email}
                 </p>
               </div>
             </div>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-xs font-medium ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-xs font-medium ${
                 selectedRecipient.online
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                  ? "bg-[var(--brand-accent)]/15 text-[var(--text-primary)]"
                   : "bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`h-2 w-2 rounded-full ${
-                  selectedRecipient.online ? "bg-emerald-500" : "bg-slate-400"
+                  selectedRecipient.online ? "bg-[var(--brand-accent)]" : "bg-[var(--text-secondary)]/50"
                 }`}
               />
               {selectedRecipient.online ? "Online" : "Offline"}
             </span>
           </div>
         ) : (
-          <search className="mt-3">
+          <search className="mt-3 block">
             <label
               htmlFor={searchInputId}
               className="block text-xs text-[var(--text-secondary)]"
@@ -383,7 +391,7 @@ export function SendWorkspace() {
                   setSearching(false);
                 }
               }}
-              className="mt-2 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-dropzone)] px-4 py-2.5 text-sm text-[var(--text-primary)]"
+              className="mt-2 min-h-11 w-full rounded-xl bg-[var(--surface-dropzone)] px-3.5 py-2.5 text-base text-[var(--text-primary)] sm:px-4 sm:text-sm"
             />
 
             {searching && (
@@ -395,45 +403,45 @@ export function SendWorkspace() {
             {!searching &&
               emailQuery.trim().length >= 2 &&
               searchResults.length === 0 && (
-                <p className="mt-2 text-xs text-[var(--text-secondary)]">
+                <p className="mt-2 break-words text-xs text-[var(--text-secondary)]">
                   No signed-up users matched &ldquo;{emailQuery.trim()}&rdquo;.
                   Ask them to sign in to FileBolt with their Gmail first.
                 </p>
               )}
 
             {searchResults.length > 0 && (
-              <ul className="mt-3 divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+              <ul className="mt-3 flex flex-col gap-1 rounded-xl bg-[var(--surface-dropzone)] p-1.5">
                 {searchResults.map((candidate) => (
                   <li key={candidate.id}>
                     <button
                       type="button"
                       onClick={() => setSelectedRecipient(candidate)}
-                      className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)]"
+                      className="flex min-h-12 w-full items-center justify-between gap-2.5 px-3 py-3 text-left transition-colors hover:bg-[var(--surface-subtle)] sm:gap-3 sm:px-4"
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-subtle)] font-semibold text-[var(--brand-tint)]">
                           {candidate.name.slice(0, 1).toUpperCase()}
                         </span>
-                        <div>
-                          <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
                             {candidate.name}
                           </p>
-                          <p className="font-mono text-xs text-[var(--text-secondary)]">
+                          <p className="truncate font-mono text-xs text-[var(--text-secondary)]">
                             {candidate.email}
                           </p>
                         </div>
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-medium ${
                           candidate.online
-                            ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                            ? "bg-[var(--brand-accent)]/15 text-[var(--text-primary)]"
                             : "bg-[var(--surface-subtle)] text-[var(--text-secondary)]"
                         }`}
                       >
                         <span
                           aria-hidden="true"
                           className={`h-1.5 w-1.5 rounded-full ${
-                            candidate.online ? "bg-emerald-500" : "bg-slate-400"
+                            candidate.online ? "bg-[var(--brand-accent)]" : "bg-[var(--text-secondary)]/50"
                           }`}
                         />
                         {candidate.online ? "Online" : "Offline"}
@@ -449,7 +457,7 @@ export function SendWorkspace() {
 
       {/* Step 2: Select Files or Folder */}
       <section aria-labelledby="files-step-heading">
-        <div className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[0_20px_60px_-15px_rgba(15,18,34,0.08)] sm:p-5">
+        <div className="rounded-[20px] bg-[var(--surface-card)] p-3.5 shadow-[0_20px_60px_-15px_rgba(15,18,34,0.09)] sm:rounded-[24px] sm:p-5">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -457,13 +465,13 @@ export function SendWorkspace() {
             }}
             onDragLeave={() => setIsDragActive(false)}
             onDrop={handleDrop}
-            className={`rounded-[18px] border-2 border-dashed px-6 py-10 text-center transition-colors ${
+            className={`rounded-[16px] px-4 py-7 text-center transition-colors sm:rounded-[18px] sm:px-6 sm:py-10 ${
               isDragActive
-                ? "border-[var(--brand-accent)] bg-[var(--brand-accent)]/8"
-                : "border-[var(--border-strong)] bg-[var(--surface-dropzone)]"
+                ? "bg-[var(--brand-accent)]/12"
+                : "bg-[var(--surface-dropzone)]"
             } ${isTransferActive ? "opacity-60" : ""}`}
           >
-            <div className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-white shadow-[0_10px_25px_-5px_rgba(91,61,245,0.5)]">
+            <div className="relative mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-[var(--brand-accent-text)] shadow-[0_10px_25px_-5px_rgba(255,90,52,0.42)]">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -479,24 +487,24 @@ export function SendWorkspace() {
 
             <h2
               id="files-step-heading"
-              className="mt-4 text-lg font-bold tracking-tight text-[var(--text-primary)]"
+              className="mt-4 text-base font-bold tracking-tight text-[var(--text-primary)] sm:text-lg"
             >
               2. Drop files or a folder
             </h2>
-            <p className="mx-auto mt-1 max-w-md text-sm text-[var(--text-secondary)]">
+            <p className="mx-auto mt-1 max-w-md break-words text-sm text-[var(--text-secondary)]">
               Files stream directly to{" "}
-              <span className="font-mono font-medium text-[var(--text-primary)]">
+              <span className="break-all font-mono font-medium text-[var(--text-primary)]">
                 {selectedRecipient ? selectedRecipient.email : "your recipient"}
               </span>{" "}
               only after they accept.
             </p>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <div className="mx-auto mt-5 flex w-full max-w-xs flex-col items-stretch justify-center gap-2.5 sm:w-auto sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
               <button
                 type="button"
                 disabled={isTransferActive}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex min-h-10 items-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-5 py-2 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(91,61,245,0.45)] transition-all hover:brightness-105 disabled:opacity-50"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(255,90,52,0.38)] transition-all hover:brightness-105 disabled:opacity-50 sm:min-h-10 sm:py-2"
               >
                 Select Files
               </button>
@@ -504,7 +512,7 @@ export function SendWorkspace() {
                 type="button"
                 disabled={isTransferActive}
                 onClick={() => folderInputRef.current?.click()}
-                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-5 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-50"
+                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[var(--surface-card)] px-5 py-2.5 text-sm font-medium text-[var(--text-primary)] shadow-sm transition-colors hover:bg-[var(--surface-subtle)] disabled:opacity-50 sm:min-h-10 sm:py-2"
               >
                 Select Folder
               </button>
@@ -539,11 +547,11 @@ export function SendWorkspace() {
             />
           </div>
 
-          <div className="mt-3.5 flex items-center justify-center gap-1.5 text-xs text-[var(--text-secondary)]">
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-[var(--text-secondary)]">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
-              className="h-3.5 w-3.5"
+              className="h-3.5 w-3.5 shrink-0"
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
@@ -565,10 +573,10 @@ export function SendWorkspace() {
       {files.length > 0 && (
         <section
           aria-labelledby="selected-files-heading"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-sm"
+          className="rounded-2xl bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:p-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2
                 id="selected-files-heading"
                 className="text-sm font-semibold text-[var(--text-primary)]"
@@ -584,34 +592,34 @@ export function SendWorkspace() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+                className="inline-flex min-h-9 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
               >
                 Clear files
               </button>
             )}
           </div>
 
-          <ul className="mt-3 max-h-56 divide-y divide-[var(--border-subtle)] overflow-y-auto text-xs">
+          <ul className="mt-3 max-h-56 overflow-y-auto text-xs">
             {files.map((item, idx) => (
               <li
                 key={`${item.relativePath}-${idx}`}
-                className="flex items-center justify-between gap-3 py-2"
+                className="flex items-center justify-between gap-2.5 py-2 sm:gap-3"
               >
-                <span className="truncate font-mono text-[var(--text-primary)]">
+                <span className="min-w-0 flex-1 truncate font-mono text-[var(--text-primary)]">
                   {item.relativePath}
                 </span>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                   {verifiedMap[idx] === true && (
-                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full bg-[var(--brand-accent)]/15 px-2 py-0.5 font-mono text-[11px] font-medium text-[var(--text-primary)]">
                       SHA-256 ✓
                     </span>
                   )}
                   {verifiedMap[idx] === false && (
-                    <span className="rounded-full bg-rose-500/15 px-2 py-0.5 font-mono text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                    <span className="rounded-full bg-[var(--text-primary)] px-2 py-0.5 font-mono text-[11px] font-medium text-white">
                       Mismatch
                     </span>
                   )}
-                  <span className="font-mono text-[var(--text-secondary)]">
+                  <span className="font-mono tabular-nums text-[var(--text-secondary)]">
                     {formatBytes(item.file.size)}
                   </span>
                   {!isTransferActive && !activeTransferId && (
@@ -621,7 +629,7 @@ export function SendWorkspace() {
                       onClick={() =>
                         setFiles((prev) => prev.filter((_, i) => i !== idx))
                       }
-                      className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+                      className="icon-hit-target inline-flex min-h-9 min-w-9 items-center justify-center rounded-md text-base leading-none text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] sm:min-h-7 sm:min-w-7 sm:text-sm"
                     >
                       ×
                     </button>
@@ -634,7 +642,7 @@ export function SendWorkspace() {
           {requestError && (
             <p
               role="alert"
-              className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-700 dark:text-rose-300"
+              className="mt-3 break-words rounded-xl bg-[var(--text-primary)] px-3 py-2 text-xs font-medium text-white"
             >
               {requestError}
             </p>
@@ -644,7 +652,7 @@ export function SendWorkspace() {
             <p
               role="status"
               aria-live="polite"
-              className="mt-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-dropzone)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)]"
+              className="mt-3 break-words rounded-xl bg-[var(--surface-dropzone)] px-3.5 py-2.5 text-xs font-medium text-[var(--text-primary)]"
             >
               {effectiveRequestStateLabel}
             </p>
@@ -656,11 +664,20 @@ export function SendWorkspace() {
                 type="button"
                 disabled={!selectedRecipient}
                 onClick={() => void handleSendTransferRequest()}
-                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-5 py-2.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(91,61,245,0.45)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-4 py-2.5 text-center text-sm font-semibold leading-snug text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(255,90,52,0.38)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45 sm:px-5"
               >
-                {selectedRecipient
-                  ? `Send Transfer Request to ${selectedRecipient.email}`
-                  : "Select a recipient above first"}
+                <span className="min-w-0 break-words">
+                  {selectedRecipient ? (
+                    <>
+                      Send Transfer Request to{" "}
+                      <span className="break-all">
+                        {selectedRecipient.email}
+                      </span>
+                    </>
+                  ) : (
+                    "Select a recipient above first"
+                  )}
+                </span>
               </button>
             </div>
           ) : (
@@ -670,7 +687,7 @@ export function SendWorkspace() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex min-h-10 items-center justify-center rounded-xl border border-[var(--border-strong)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--surface-subtle)]"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--surface-subtle)] px-4 py-2 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--brand-accent)]/15 sm:min-h-10 sm:w-auto"
                 >
                   Start Another Transfer
                 </button>

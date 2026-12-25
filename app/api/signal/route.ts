@@ -1,6 +1,25 @@
 import type { NextRequest } from "next/server";
-import type { PeerRole, RoomPeer, SignalEnvelope } from "@/lib/p2p/types";
+import type {
+  PeerRole,
+  RoomPeer,
+  SignalEnvelope,
+  SignalMessageType,
+} from "@/lib/p2p/types";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitResponse,
+} from "@/lib/security";
 import { listSignalMessagesSince, saveSignalMessage } from "@/lib/store";
+
+const ALLOWED_SIGNAL_TYPES = new Set<SignalMessageType>([
+  "offer",
+  "answer",
+  "ice-candidate",
+  "ready",
+  "bye",
+]);
+const MAX_SIGNAL_BODY_BYTES = 32 * 1024;
 
 interface PeerRegistration {
   peerId: string;
@@ -168,18 +187,48 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const limit = checkRateLimit(`signal-post:${ip}`, 180, 60_000);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
+
+  let rawBody: string;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return Response.json({ error: "Invalid request body." }, { status: 400 });
+  }
+  if (rawBody.length > MAX_SIGNAL_BODY_BYTES) {
+    return Response.json(
+      { error: "Signaling payload exceeds size limit." },
+      { status: 413 },
+    );
+  }
+
   let body: SignalEnvelope;
   try {
-    body = (await request.json()) as SignalEnvelope;
+    body = JSON.parse(rawBody) as SignalEnvelope;
   } catch {
     return Response.json({ error: "Invalid JSON payload." }, { status: 400 });
   }
 
-  const room = normalizeRoomCode(body.room);
-  const from = body.from?.trim();
-  if (!room || !from || !body.type) {
+  const room = normalizeRoomCode(typeof body.room === "string" ? body.room : null);
+  const from = typeof body.from === "string" ? body.from.trim() : "";
+  const to =
+    typeof body.to === "string" && body.to.trim() ? body.to.trim() : null;
+  const role: PeerRole = body.role === "receiver" ? "receiver" : "sender";
+
+  if (
+    !room ||
+    !from ||
+    from.length > 64 ||
+    (to && to.length > 64) ||
+    !body.type ||
+    !ALLOWED_SIGNAL_TYPES.has(body.type)
+  ) {
     return Response.json(
-      { error: "Fields 'room', 'from', and 'type' are required." },
+      { error: "Valid 'room', 'from', and 'type' fields are required." },
       { status: 400 },
     );
   }
@@ -187,8 +236,8 @@ export async function POST(request: NextRequest) {
   const saved = await saveSignalMessage({
     roomCode: room,
     fromPeer: from,
-    toPeer: body.to ?? null,
-    role: body.role ?? "sender",
+    toPeer: to,
+    role,
     type: body.type,
     payload: body.payload,
   });
@@ -202,13 +251,13 @@ export async function POST(request: NextRequest) {
   let delivered = 0;
   for (const peer of roomPeers.values()) {
     if (peer.peerId === from) continue;
-    if (body.to && peer.peerId !== body.to) continue;
+    if (to && peer.peerId !== to) continue;
     peer.send("signal", {
       id: saved.id,
       room,
       from,
       to: peer.peerId,
-      role: body.role,
+      role,
       type: body.type,
       payload: body.payload,
     });

@@ -80,9 +80,30 @@ const globalForDb = globalThis as typeof globalThis & {
   __fileboltMemoryDb?: MemoryDb;
 };
 
+export class AuthProviderConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "AuthProviderConflictError";
+  }
+}
+
 export function hasDatabaseUrl(): boolean {
   return Boolean(process.env.DATABASE_URL?.trim());
 }
+
+export async function checkDatabaseHealth(): Promise<"ok" | "error" | "memory"> {
+  if (!hasDatabaseUrl()) return "memory";
+  try {
+    const prisma = await getPrisma();
+    await prisma.$queryRaw`SELECT 1`;
+    return "ok";
+  } catch {
+    return "error";
+  }
+}
+
+const SIGNAL_TTL_MS = 60 * 60 * 1000; // 1 hour
+let lastSignalPruneAt = 0;
 
 async function getPrisma(): Promise<PrismaClient> {
   if (!globalForDb.__fileboltPrisma) {
@@ -172,6 +193,14 @@ export async function upsertUser(input: {
 
   if (hasDatabaseUrl()) {
     const prisma = await getPrisma();
+    if (input.authProvider === "gmail-local") {
+      const existing = await prisma.user.findUnique({ where: { email } });
+      if (existing && existing.authProvider === "google-oauth") {
+        throw new AuthProviderConflictError(
+          "This account is protected by Google sign-in. Please continue with Google.",
+        );
+      }
+    }
     const row = await prisma.user.upsert({
       where: { email },
       update: {
@@ -196,6 +225,14 @@ export async function upsertUser(input: {
   const now = new Date().toISOString();
   if (existingId) {
     const existing = mem.usersById.get(existingId)!;
+    if (
+      input.authProvider === "gmail-local" &&
+      existing.authProvider === "google-oauth"
+    ) {
+      throw new AuthProviderConflictError(
+        "This account is protected by Google sign-in. Please continue with Google.",
+      );
+    }
     const updated: UserRecord = {
       ...existing,
       name,
@@ -301,13 +338,14 @@ export async function createTransferRecord(input: {
 }): Promise<TransferRequestRecord> {
   if (hasDatabaseUrl()) {
     const prisma = await getPrisma();
+    const safeTotalBytes = Math.trunc(Math.max(0, input.totalBytes));
     const row = await prisma.transfer.create({
       data: {
         roomCode: input.roomCode,
         senderId: input.senderId,
         receiverId: input.receiverId,
         status: "pending",
-        totalBytes: BigInt(input.totalBytes),
+        totalBytes: BigInt(safeTotalBytes),
         fileCount: input.files.length,
         filesJson: input.files as unknown as Prisma.InputJsonValue,
       },
@@ -450,8 +488,18 @@ export async function saveSignalMessage(input: {
   type: string;
   payload?: unknown;
 }): Promise<StoredSignalRecord> {
+  const nowMs = Date.now();
+  const shouldPrune = nowMs - lastSignalPruneAt > 5 * 60 * 1000;
+
   if (hasDatabaseUrl()) {
     const prisma = await getPrisma();
+    if (shouldPrune) {
+      lastSignalPruneAt = nowMs;
+      const cutoff = new Date(nowMs - SIGNAL_TTL_MS);
+      void prisma.signalMessage
+        .deleteMany({ where: { createdAt: { lt: cutoff } } })
+        .catch(() => {});
+    }
     const row = await prisma.signalMessage.create({
       data: {
         roomCode: input.roomCode,
@@ -474,6 +522,18 @@ export async function saveSignalMessage(input: {
   }
 
   const mem = getMemoryDb();
+  if (shouldPrune) {
+    lastSignalPruneAt = nowMs;
+    const cutoff = nowMs - SIGNAL_TTL_MS;
+    for (const [room, messages] of mem.signalsByRoom) {
+      const fresh = messages.filter((m) => m.createdAt >= cutoff);
+      if (fresh.length === 0) {
+        mem.signalsByRoom.delete(room);
+      } else if (fresh.length !== messages.length) {
+        mem.signalsByRoom.set(room, fresh);
+      }
+    }
+  }
   mem.signalSeq += 1;
   const item: MemorySignalMessage = {
     id: mem.signalSeq,

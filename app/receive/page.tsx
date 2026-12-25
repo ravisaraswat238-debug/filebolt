@@ -27,7 +27,7 @@ export default function ReceivePage({
   return (
     <Suspense
       fallback={
-        <div className="mx-auto w-full max-w-3xl rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-6 text-sm text-[var(--text-secondary)]">
+        <div className="mx-auto w-full max-w-3xl rounded-2xl bg-[var(--surface-card)] p-6 text-sm text-[var(--text-secondary)] shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)]">
           Loading FileBolt receiver…
         </div>
       }

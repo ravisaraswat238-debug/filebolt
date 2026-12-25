@@ -18,6 +18,14 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
   const inputId = useId();
   const sessionRef = useRef<ReceiverSession | null>(null);
   const autoConnectedRef = useRef(false);
+  const blobUrlsRef = useRef<string[]>([]);
+
+  const revokeBlobUrls = () => {
+    for (const url of blobUrlsRef.current) {
+      URL.revokeObjectURL(url);
+    }
+    blobUrlsRef.current = [];
+  };
 
   const [roomInput, setRoomInput] = useState(() =>
     normalizeRoomCodeInput(initialCode),
@@ -43,6 +51,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
     if (code.length < 4) return;
 
     sessionRef.current?.destroy();
+    revokeBlobUrls();
     setActiveRoom(code);
     setManifest(null);
     setAccepted(false);
@@ -58,6 +67,9 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
         setProgress(snapshot);
       },
       onFileReceived: (item) => {
+        if (item.blobUrl) {
+          blobUrlsRef.current.push(item.blobUrl);
+        }
         setReceivedFiles((prev) => [...prev, item]);
         if (!item.savedDirectly && item.blobUrl) {
           const anchor = document.createElement("a");
@@ -85,6 +97,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
     return () => {
       sessionRef.current?.destroy();
       sessionRef.current = null;
+      revokeBlobUrls();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialCode]);
@@ -121,17 +134,17 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
     progress.phase !== "error";
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-7">
-      <section className="flex flex-col items-center pt-2 text-center">
-        <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--brand-tint)]">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 sm:gap-7">
+      <section className="flex flex-col items-center pt-1 text-center sm:pt-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--brand-tint)] sm:tracking-[0.16em]">
           Encrypted Peer-to-Peer Receiver · Direct Link
         </p>
 
-        <h1 className="mt-3 text-4xl font-extrabold tracking-[-0.03em] text-[var(--text-primary)] sm:text-5xl">
+        <h1 className="mt-2.5 text-[clamp(1.875rem,1.25rem+3vw,3rem)] font-extrabold leading-[1.1] tracking-[-0.03em] text-[var(--text-primary)] sm:mt-3">
           Receive P2P Files
         </h1>
 
-        <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+        <p className="mt-3 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:mt-4 sm:text-base">
           Enter the sender&apos;s room code to establish a{" "}
           <strong className="font-semibold text-[var(--text-primary)]">
             direct WebRTC DataChannel
@@ -142,15 +155,15 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
 
       {/* Elevated Room Connect Card */}
       <section aria-label="Connect to sender room">
-        <div className="rounded-[24px] border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 shadow-[0_20px_60px_-15px_rgba(15,18,34,0.08)] sm:p-5">
+        <div className="rounded-[20px] bg-[var(--surface-card)] p-3.5 shadow-[0_20px_60px_-15px_rgba(15,18,34,0.09)] sm:rounded-[24px] sm:p-5">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               connectToRoom(roomInput);
             }}
-            className="rounded-[18px] border-2 border-dashed border-[var(--border-strong)] bg-[var(--surface-dropzone)] px-6 py-8 text-center"
+            className="rounded-[16px] bg-[var(--surface-dropzone)] px-4 py-6 text-center sm:rounded-[18px] sm:px-6 sm:py-8"
           >
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-white shadow-[0_10px_25px_-5px_rgba(91,61,245,0.45)]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[var(--brand-accent-bright)] to-[var(--brand-accent)] text-[var(--brand-accent-text)] shadow-[0_10px_25px_-5px_rgba(255,90,52,0.4)]">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -181,28 +194,31 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
                 type="text"
                 required
                 minLength={4}
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
                 placeholder="ABC-123"
                 value={roomInput}
                 onChange={(e) =>
                   setRoomInput(normalizeRoomCodeInput(e.target.value))
                 }
-                className="flex-1 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-4 py-2.5 text-center font-mono text-base font-semibold uppercase tracking-widest text-[var(--text-primary)]"
+                className="min-h-11 flex-1 rounded-xl bg-[var(--surface-card)] px-4 py-2.5 text-center font-mono text-base font-semibold uppercase tracking-widest text-[var(--text-primary)] shadow-[0_2px_10px_rgba(15,18,34,0.05)]"
               />
               <button
                 type="submit"
                 disabled={normalizeRoomCodeInput(roomInput).length < 4}
-                className="inline-flex min-h-11 items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(91,61,245,0.45)] transition-all hover:brightness-105 disabled:opacity-45"
+                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-6 py-2.5 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(255,90,52,0.38)] transition-all hover:brightness-105 disabled:opacity-45"
               >
                 {activeRoom ? "Reconnect" : "Connect"}
               </button>
             </div>
           </form>
 
-          <div className="mt-3.5 flex items-center justify-center gap-1.5 text-xs text-[var(--text-secondary)]">
+          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5 text-center text-xs text-[var(--text-secondary)]">
             <svg
               aria-hidden="true"
               viewBox="0 0 24 24"
-              className="h-3.5 w-3.5"
+              className="h-3.5 w-3.5 shrink-0"
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
@@ -223,9 +239,9 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
       {manifest && (
         <section
           aria-labelledby="incoming-manifest-heading"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-sm"
+          className="rounded-2xl bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:p-5"
         >
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2
               id="incoming-manifest-heading"
               className="text-base font-semibold text-[var(--text-primary)]"
@@ -233,21 +249,21 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
               Incoming Payload ({manifest.files.length}{" "}
               {manifest.files.length === 1 ? "file" : "files"})
             </h2>
-            <span className="font-mono text-xs text-[var(--text-secondary)]">
+            <span className="shrink-0 font-mono text-xs tabular-nums text-[var(--text-secondary)]">
               {formatBytes(manifest.totalBytes)}
             </span>
           </div>
 
-          <ul className="mt-3 max-h-56 divide-y divide-[var(--border-subtle)] overflow-y-auto text-xs">
+          <ul className="mt-3 max-h-56 overflow-y-auto text-xs">
             {manifest.files.map((file) => (
               <li
                 key={file.index}
                 className="flex items-center justify-between gap-3 py-2"
               >
-                <span className="truncate font-mono text-[var(--text-primary)]">
+                <span className="min-w-0 flex-1 truncate font-mono text-[var(--text-primary)]">
                   {file.relativePath}
                 </span>
-                <span className="shrink-0 font-mono text-[var(--text-secondary)]">
+                <span className="shrink-0 font-mono tabular-nums text-[var(--text-secondary)]">
                   {formatBytes(file.size)}
                 </span>
               </li>
@@ -255,11 +271,11 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
           </ul>
 
           {!accepted && (
-            <div className="mt-4 flex flex-wrap gap-2.5">
+            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
               <button
                 type="button"
                 onClick={handleAcceptInMemory}
-                className="inline-flex min-h-10 items-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-4 py-2 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(91,61,245,0.45)] transition-all hover:brightness-105"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-gradient-to-b from-[var(--brand-accent-bright)] to-[var(--brand-accent)] px-4 py-2 text-sm font-semibold text-[var(--brand-accent-text)] shadow-[0_6px_18px_-3px_rgba(255,90,52,0.38)] transition-all hover:brightness-105 sm:min-h-10 sm:w-auto"
               >
                 Accept &amp; Download
               </button>
@@ -268,7 +284,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
                 <button
                   type="button"
                   onClick={() => void handleAcceptStreamToDisk()}
-                  className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--brand-tint)] transition-colors hover:bg-[var(--brand-accent)]/15"
+                  className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--brand-tint)] transition-colors hover:bg-[var(--brand-accent)]/15 sm:min-h-10 sm:w-auto"
                 >
                   Stream to Disk (Large Files)
                 </button>
@@ -277,7 +293,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
               <button
                 type="button"
                 onClick={() => sessionRef.current?.reject()}
-                className="inline-flex min-h-10 items-center rounded-xl border border-[var(--border-strong)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-subtle)]"
+                className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-[var(--surface-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--brand-accent)]/15 sm:min-h-10 sm:w-auto"
               >
                 Decline
               </button>
@@ -298,7 +314,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
       {receivedFiles.length > 0 && (
         <section
           aria-labelledby="received-files-heading"
-          className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-sm"
+          className="rounded-2xl bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:p-5"
         >
           <h2
             id="received-files-heading"
@@ -306,27 +322,27 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
           >
             Received Files
           </h2>
-          <ul className="mt-3 divide-y divide-[var(--border-subtle)] text-xs">
+          <ul className="mt-3 text-xs">
             {receivedFiles.map((item) => (
               <li
                 key={item.index}
-                className="flex flex-wrap items-center justify-between gap-3 py-2.5"
+                className="flex flex-col gap-2.5 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:py-2.5"
               >
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-mono font-medium text-[var(--text-primary)]">
                     {item.relativePath}
                   </p>
-                  <p className="mt-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+                  <p className="mt-0.5 break-all font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
                     {formatBytes(item.size)} · SHA-256:{" "}
                     {item.sha256.slice(0, 14)}…
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={`rounded-full px-2 py-0.5 font-mono text-[11px] font-medium ${
                       item.verified
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                        ? "bg-[var(--brand-accent)]/15 text-[var(--text-primary)]"
+                        : "bg-[var(--text-primary)] text-white"
                     }`}
                   >
                     {item.verified ? "Verified ✓" : "Mismatch"}
@@ -340,7 +356,7 @@ export function ReceiveWorkspace({ initialCode = "" }: ReceiveWorkspaceProps) {
                       <a
                         href={item.blobUrl}
                         download={item.name}
-                        className="inline-flex min-h-8 items-center rounded-lg bg-[var(--brand-accent)] px-3 py-1 font-medium text-[var(--brand-accent-text)] hover:bg-[var(--brand-accent-hover)]"
+                        className="inline-flex min-h-9 items-center rounded-lg bg-[var(--brand-accent)] px-3.5 py-1 font-medium text-[var(--brand-accent-text)] hover:bg-[var(--brand-accent-hover)] sm:min-h-8 sm:px-3"
                       >
                         Save
                       </a>

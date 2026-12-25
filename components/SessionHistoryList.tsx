@@ -13,9 +13,9 @@ export function SessionHistoryList() {
   return (
     <section
       aria-labelledby="history-heading"
-      className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 shadow-sm"
+      className="rounded-2xl bg-[var(--surface-card)] p-4 shadow-[0_14px_40px_-14px_rgba(15,18,34,0.08)] sm:p-5"
     >
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3">
         <h2
           id="history-heading"
           className="text-base font-semibold text-[var(--text-primary)]"
@@ -25,54 +25,74 @@ export function SessionHistoryList() {
         <button
           type="button"
           onClick={clearTransferHistory}
-          className="inline-flex min-h-8 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)]"
+          className="inline-flex min-h-9 shrink-0 items-center rounded-lg px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] sm:min-h-8"
         >
           Clear history
         </button>
       </div>
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-labelledby="history-heading"
+        className="history-table-wrapper mt-3"
+      >
+        <table className="history-table text-left text-xs">
           <caption className="visually-hidden">
             Completed peer-to-peer transfers stored locally in this browser
           </caption>
           <thead>
-            <tr className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
+            <tr className="text-[var(--text-secondary)]">
               <th scope="col" className="py-2 pr-3 font-medium">
                 Direction
               </th>
               <th scope="col" className="py-2 pr-3 font-medium">
                 Files
               </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="py-2 pr-3 font-medium whitespace-nowrap">
                 Size
               </th>
-              <th scope="col" className="py-2 pr-3 font-medium">
+              <th scope="col" className="py-2 pr-3 font-medium whitespace-nowrap">
                 Avg Speed
               </th>
-              <th scope="col" className="py-2 font-medium">
+              <th scope="col" className="py-2 font-medium whitespace-nowrap">
                 Integrity
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--border-subtle)]">
+          <tbody className="text-[var(--text-primary)]">
             {records.map((rec) => (
-              <tr key={rec.id} className="text-[var(--text-primary)]">
-                <td className="py-2.5 pr-3 font-medium capitalize">
+              <tr key={rec.id}>
+                <th
+                  scope="row"
+                  className="py-2.5 pr-3 font-semibold capitalize whitespace-nowrap"
+                >
                   {rec.direction}
-                </td>
-                <td className="max-w-xs truncate py-2.5 pr-3 font-mono">
+                </th>
+                <td
+                  data-label="Files"
+                  className="break-all py-2.5 pr-3 font-mono sm:max-w-[12rem] sm:truncate sm:break-normal md:max-w-xs"
+                >
                   {rec.fileNames.length === 1
                     ? rec.fileNames[0]
                     : `${rec.fileNames.length} files (${rec.fileNames[0]}…)`}
                 </td>
-                <td className="py-2.5 pr-3 font-mono">
+                <td
+                  data-label="Size"
+                  className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap"
+                >
                   {formatBytes(rec.totalBytes)}
                 </td>
-                <td className="py-2.5 pr-3 font-mono">
+                <td
+                  data-label="Avg Speed"
+                  className="py-2.5 pr-3 font-mono tabular-nums whitespace-nowrap"
+                >
                   {formatSpeed(rec.averageSpeedBytesPerSec)}
                 </td>
-                <td className="py-2.5 font-mono">
+                <td
+                  data-label="Integrity"
+                  className="py-2.5 font-mono tabular-nums whitespace-nowrap"
+                >
                   {rec.verifiedCount}/{rec.totalFiles} verified
                 </td>
               </tr>

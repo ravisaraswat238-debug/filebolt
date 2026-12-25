@@ -20,13 +20,13 @@ function getAuthSecret(): string {
   const configured = process.env.AUTH_SECRET?.trim();
   if (configured) return configured;
 
-  // Derive a consistent fallback across serverless instances until AUTH_SECRET is set.
-  const seed =
-    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-    process.env.VERCEL_URL ||
-    process.env.GOOGLE_CLIENT_ID ||
-    "filebolt-local-dev-secret";
-  return crypto.createHash("sha256").update(`filebolt:${seed}`).digest("hex");
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "AUTH_SECRET environment variable must be set in production.",
+    );
+  }
+
+  return "filebolt-local-dev-secret-change-in-production";
 }
 
 export function isGoogleOAuthConfigured(): boolean {
@@ -36,8 +36,19 @@ export function isGoogleOAuthConfigured(): boolean {
   );
 }
 
+export function isLocalAuthEnabled(): boolean {
+  if (process.env.NODE_ENV !== "production") {
+    return true;
+  }
+  if (process.env.ALLOW_LOCAL_AUTH === "true") {
+    return true;
+  }
+  return !isGoogleOAuthConfigured();
+}
+
 export function normalizeGmailAddress(raw: string): string | null {
   const email = raw.trim().toLowerCase();
+  if (email.length > 254) return null;
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return null;
   }
@@ -82,7 +93,18 @@ export function verifySessionToken(token: string): SessionUser | null {
     const parsed = JSON.parse(
       Buffer.from(encoded, "base64url").toString("utf8"),
     ) as SignedSessionPayload;
-    if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) {
+    if (
+      !parsed ||
+      typeof parsed.exp !== "number" ||
+      parsed.exp < Math.floor(Date.now() / 1000) ||
+      typeof parsed.userId !== "string" ||
+      !parsed.userId ||
+      typeof parsed.email !== "string" ||
+      !parsed.email ||
+      typeof parsed.name !== "string" ||
+      (parsed.authProvider !== "google-oauth" &&
+        parsed.authProvider !== "gmail-local")
+    ) {
       return null;
     }
     return {

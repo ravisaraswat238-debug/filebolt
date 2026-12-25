@@ -301,24 +301,42 @@ export class ReceiverSession {
         }
       };
 
-      await pc.setRemoteDescription(
-        new RTCSessionDescription(envelope.payload as RTCSessionDescriptionInit),
-      );
-      for (const candidate of this.pendingIceCandidates) {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate));
-      }
-      this.pendingIceCandidates = [];
+      try {
+        await pc.setRemoteDescription(
+          new RTCSessionDescription(envelope.payload as RTCSessionDescriptionInit),
+        );
+        for (const candidate of this.pendingIceCandidates) {
+          try {
+            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+          } catch {
+            // Ignore stale or invalid ICE candidates.
+          }
+        }
+        this.pendingIceCandidates = [];
 
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      await this.signal.send("answer", answer, envelope.from);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await this.signal.send("answer", answer, envelope.from);
+      } catch (err) {
+        this.phase = "error";
+        this.errorMessage =
+          err instanceof Error
+            ? err.message
+            : "Failed to complete WebRTC handshake.";
+        this.statusMessage = this.errorMessage;
+        this.emitProgress(true);
+      }
       return;
     }
 
     if (envelope.type === "ice-candidate" && envelope.payload && this.pc) {
       const candidate = envelope.payload as RTCIceCandidateInit;
       if (this.pc.remoteDescription) {
-        await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        try {
+          await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch {
+          // Ignore stale or invalid ICE candidates.
+        }
       } else {
         this.pendingIceCandidates.push(candidate);
       }

@@ -14,6 +14,14 @@ const ALLOWED_STATUSES: TransferStatus[] = [
   "cancelled",
 ];
 
+const ALLOWED_TRANSITIONS: Record<TransferStatus, TransferStatus[]> = {
+  pending: ["accepted", "declined", "cancelled"],
+  accepted: ["completed", "cancelled"],
+  declined: [],
+  completed: [],
+  cancelled: [],
+};
+
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
@@ -24,6 +32,10 @@ export async function GET(
   }
 
   const { id } = await context.params;
+  if (!id || id.length > 64) {
+    return Response.json({ error: "Invalid transfer ID." }, { status: 400 });
+  }
+
   const existing = await getTransferById(id);
   if (!existing) {
     return Response.json({ error: "Transfer not found." }, { status: 404 });
@@ -47,6 +59,10 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  if (!id || id.length > 64) {
+    return Response.json({ error: "Invalid transfer ID." }, { status: 400 });
+  }
+
   let body: { status?: TransferStatus };
   try {
     body = (await request.json()) as { status?: TransferStatus };
@@ -64,12 +80,29 @@ export async function PATCH(
   }
 
   if (
+    existing.senderId !== session.userId &&
+    existing.receiverId !== session.userId
+  ) {
+    return Response.json({ error: "Forbidden." }, { status: 403 });
+  }
+
+  if (
     (body.status === "accepted" || body.status === "declined") &&
     existing.receiverId !== session.userId
   ) {
     return Response.json(
       { error: "Only the recipient can accept or decline this transfer." },
       { status: 403 },
+    );
+  }
+
+  const allowedNext = ALLOWED_TRANSITIONS[existing.status] ?? [];
+  if (!allowedNext.includes(body.status)) {
+    return Response.json(
+      {
+        error: `Cannot transition transfer from '${existing.status}' to '${body.status}'.`,
+      },
+      { status: 409 },
     );
   }
 

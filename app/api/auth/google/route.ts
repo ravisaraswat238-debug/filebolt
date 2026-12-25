@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import { isGoogleOAuthConfigured } from "@/lib/auth/session";
+import { getAppOrigin } from "@/lib/security";
 
 export async function GET(request: NextRequest) {
   if (!isGoogleOAuthConfigured()) {
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     secure: process.env.NODE_ENV === "production",
   });
 
-  const redirectUri = `${request.nextUrl.origin}/api/auth/google/callback`;
+  const redirectUri = `${getAppOrigin(request)}/api/auth/google/callback`;
   const params = new URLSearchParams({
     client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
     redirect_uri: redirectUri,

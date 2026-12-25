@@ -31,7 +31,7 @@ function ServerlessMemoryNotice() {
   return (
     <div
       role="status"
-      className="mx-auto mb-6 w-full max-w-3xl rounded-2xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200"
+      className="mx-auto mb-5 w-full max-w-3xl break-words rounded-2xl bg-[var(--surface-subtle)] px-4 py-3 text-xs leading-relaxed text-[var(--text-primary)] sm:mb-6"
     >
       <strong>Vercel Setup Required:</strong> This deployment is currently
       using in-memory fallback storage, which is not shared across serverless

@@ -24,6 +24,7 @@ interface ActiveIncomingReceive {
 interface PresenceContextValue {
   user: SessionUser | null;
   googleOAuthEnabled: boolean;
+  localAuthEnabled: boolean;
   storageMode: "postgresql" | "memory-fallback";
   pendingTransfers: TransferRequestRecord[];
   activeReceive: ActiveIncomingReceive | null;
@@ -54,11 +55,13 @@ export function usePresence(): PresenceContextValue {
 export function PresenceProvider({
   initialUser,
   googleOAuthEnabled,
+  localAuthEnabled,
   storageMode,
   children,
 }: {
   initialUser: SessionUser | null;
   googleOAuthEnabled: boolean;
+  localAuthEnabled: boolean;
   storageMode: "postgresql" | "memory-fallback";
   children: React.ReactNode;
 }) {
@@ -82,29 +85,41 @@ export function PresenceProvider({
     const source = new EventSource("/api/presence");
 
     source.addEventListener("snapshot", (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as {
-        pendingTransfers: TransferRequestRecord[];
-      };
-      setPendingTransfers(data.pendingTransfers ?? []);
+      try {
+        const data = JSON.parse((event as MessageEvent<string>).data) as {
+          pendingTransfers: TransferRequestRecord[];
+        };
+        setPendingTransfers(data.pendingTransfers ?? []);
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     source.addEventListener("incoming-transfer", (event) => {
-      const transfer = JSON.parse(
-        (event as MessageEvent<string>).data,
-      ) as TransferRequestRecord;
-      setPendingTransfers((prev) => {
-        if (prev.some((t) => t.id === transfer.id)) return prev;
-        return [transfer, ...prev];
-      });
+      try {
+        const transfer = JSON.parse(
+          (event as MessageEvent<string>).data,
+        ) as TransferRequestRecord;
+        setPendingTransfers((prev) => {
+          if (prev.some((t) => t.id === transfer.id)) return prev;
+          return [transfer, ...prev];
+        });
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     source.addEventListener("transfer-status", (event) => {
-      const updated = JSON.parse(
-        (event as MessageEvent<string>).data,
-      ) as TransferRequestRecord;
-      setLastStatusUpdate(updated);
-      if (updated.status !== "pending") {
-        setPendingTransfers((prev) => prev.filter((t) => t.id !== updated.id));
+      try {
+        const updated = JSON.parse(
+          (event as MessageEvent<string>).data,
+        ) as TransferRequestRecord;
+        setLastStatusUpdate(updated);
+        if (updated.status !== "pending") {
+          setPendingTransfers((prev) => prev.filter((t) => t.id !== updated.id));
+        }
+      } catch {
+        // Ignore malformed SSE payloads.
       }
     });
 
@@ -170,11 +185,48 @@ export function PresenceProvider({
         receivedFiles: [],
       });
 
-      await fetch(`/api/transfers/${encodeURIComponent(transfer.id)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: "accepted" }),
-      });
+      try {
+        const res = await fetch(`/api/transfers/${encodeURIComponent(transfer.id)}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "accepted" }),
+        });
+        if (!res.ok) {
+          setActiveReceive((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  progress: prev.progress
+                    ? {
+                        ...prev.progress,
+                        phase: "error",
+                        statusMessage: "Could not accept transfer request. It may have expired.",
+                        errorMessage: "Accept request failed.",
+                      }
+                    : null,
+                }
+              : prev,
+          );
+          return;
+        }
+      } catch {
+        setActiveReceive((prev) =>
+          prev
+            ? {
+                ...prev,
+                progress: prev.progress
+                  ? {
+                      ...prev.progress,
+                      phase: "error",
+                      statusMessage: "Network error while accepting transfer request.",
+                      errorMessage: "Network error.",
+                    }
+                  : null,
+              }
+            : prev,
+        );
+        return;
+      }
 
       let acceptedManifest = false;
       const session = new ReceiverSession({
@@ -221,11 +273,15 @@ export function PresenceProvider({
 
   const declineTransfer = useCallback(async (transferId: string) => {
     setPendingTransfers((prev) => prev.filter((t) => t.id !== transferId));
-    await fetch(`/api/transfers/${encodeURIComponent(transferId)}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "declined" }),
-    });
+    try {
+      await fetch(`/api/transfers/${encodeURIComponent(transferId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "declined" }),
+      });
+    } catch {
+      // Next poll tick resyncs pending requests if request failed.
+    }
   }, []);
 
   const pauseActiveReceive = useCallback(() => {
@@ -244,7 +300,7 @@ export function PresenceProvider({
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: "cancelled" }),
-      });
+      }).catch(() => {});
     }
   }, [activeReceive]);
 
@@ -274,7 +330,11 @@ export function PresenceProvider({
       return null;
     });
     setPendingTransfers([]);
-    await fetch("/api/auth/logout", { method: "POST" });
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      // Clear local state even if request fails transiently.
+    }
     setUser(null);
     router.refresh();
   }, [router, revokeReceivedBlobs]);
@@ -286,6 +346,7 @@ export function PresenceProvider({
       value={{
         user,
         googleOAuthEnabled,
+        localAuthEnabled,
         storageMode,
         pendingTransfers: visiblePendingTransfers,
         activeReceive,

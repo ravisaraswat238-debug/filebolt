@@ -293,11 +293,25 @@ export class SenderSession {
     if (envelope.type === "answer" && envelope.payload) {
       const answer = envelope.payload as RTCSessionDescriptionInit;
       if (this.pc.signalingState === "have-local-offer") {
-        await this.pc.setRemoteDescription(new RTCSessionDescription(answer));
-        for (const candidate of this.pendingIceCandidates) {
-          await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        try {
+          await this.pc.setRemoteDescription(new RTCSessionDescription(answer));
+          for (const candidate of this.pendingIceCandidates) {
+            try {
+              await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+            } catch {
+              // Ignore stale or invalid ICE candidates.
+            }
+          }
+          this.pendingIceCandidates = [];
+        } catch (err) {
+          this.phase = "error";
+          this.errorMessage =
+            err instanceof Error
+              ? err.message
+              : "Failed to apply WebRTC answer.";
+          this.statusMessage = this.errorMessage;
+          this.emitProgress(true);
         }
-        this.pendingIceCandidates = [];
       }
       return;
     }
@@ -305,7 +319,11 @@ export class SenderSession {
     if (envelope.type === "ice-candidate" && envelope.payload) {
       const candidate = envelope.payload as RTCIceCandidateInit;
       if (this.pc.remoteDescription) {
-        await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        try {
+          await this.pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch {
+          // Ignore stale or invalid ICE candidates.
+        }
       } else {
         this.pendingIceCandidates.push(candidate);
       }

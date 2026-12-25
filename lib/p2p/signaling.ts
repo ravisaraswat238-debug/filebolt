@@ -49,30 +49,46 @@ export class SignalClient {
     this.eventSource = source;
 
     source.addEventListener("joined", (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as {
-        peers: RoomPeer[];
-      };
-      this.callbacks.onJoined?.(data.peers);
+      try {
+        const data = JSON.parse((event as MessageEvent<string>).data) as {
+          peers: RoomPeer[];
+        };
+        this.callbacks.onJoined?.(data.peers);
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     source.addEventListener("peer-joined", (event) => {
-      const peer = JSON.parse((event as MessageEvent<string>).data) as RoomPeer;
-      this.callbacks.onPeerJoined?.(peer);
+      try {
+        const peer = JSON.parse((event as MessageEvent<string>).data) as RoomPeer;
+        this.callbacks.onPeerJoined?.(peer);
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     source.addEventListener("peer-left", (event) => {
-      const peer = JSON.parse((event as MessageEvent<string>).data) as {
-        peerId: string;
-        role: PeerRole;
-      };
-      this.callbacks.onPeerLeft?.(peer);
+      try {
+        const peer = JSON.parse((event as MessageEvent<string>).data) as {
+          peerId: string;
+          role: PeerRole;
+        };
+        this.callbacks.onPeerLeft?.(peer);
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     source.addEventListener("signal", (event) => {
-      const envelope = JSON.parse(
-        (event as MessageEvent<string>).data,
-      ) as SignalEnvelope & { id?: number };
-      this.deliverSignal(envelope, envelope.id);
+      try {
+        const envelope = JSON.parse(
+          (event as MessageEvent<string>).data,
+        ) as SignalEnvelope & { id?: number };
+        this.deliverSignal(envelope, envelope.id);
+      } catch {
+        // Ignore malformed SSE payloads.
+      }
     });
 
     // Hybrid polling ensures signaling works across serverless instances (e.g. Vercel).

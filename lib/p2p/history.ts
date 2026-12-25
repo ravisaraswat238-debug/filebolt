@@ -32,14 +32,14 @@ function subscribe(callback: () => void): () => void {
 
 function getSnapshot(): CompletedTransferRecord[] {
   if (typeof window === "undefined") return EMPTY_LIST;
-  const raw = window.localStorage.getItem(STORAGE_KEY);
-  if (raw === cachedRaw) return cachedParsed;
-  cachedRaw = raw;
-  if (!raw) {
-    cachedParsed = EMPTY_LIST;
-    return cachedParsed;
-  }
   try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (raw === cachedRaw) return cachedParsed;
+    cachedRaw = raw;
+    if (!raw) {
+      cachedParsed = EMPTY_LIST;
+      return cachedParsed;
+    }
     const parsed = JSON.parse(raw) as CompletedTransferRecord[];
     cachedParsed = Array.isArray(parsed) ? parsed : EMPTY_LIST;
   } catch {
@@ -56,16 +56,24 @@ export function appendTransferHistory(record: CompletedTransferRecord): void {
   if (typeof window === "undefined") return;
   const current = getSnapshot();
   const next = [record, ...current].slice(0, 15);
-  const serialized = JSON.stringify(next);
-  window.localStorage.setItem(STORAGE_KEY, serialized);
-  cachedRaw = serialized;
-  cachedParsed = next;
+  try {
+    const serialized = JSON.stringify(next);
+    window.localStorage.setItem(STORAGE_KEY, serialized);
+    cachedRaw = serialized;
+    cachedParsed = next;
+  } catch {
+    cachedParsed = next;
+  }
   notifyListeners();
 }
 
 export function clearTransferHistory(): void {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(STORAGE_KEY);
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors in restricted browsing modes.
+  }
   cachedRaw = null;
   cachedParsed = EMPTY_LIST;
   notifyListeners();
