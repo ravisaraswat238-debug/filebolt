@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { cookies } from "next/headers";
 import type { NextRequest } from "next/server";
 import {
+  isAuthSecretConfigured,
   isGoogleOAuthConfigured,
   setSessionCookie,
 } from "@/lib/auth/session";
@@ -95,6 +96,15 @@ export async function GET(request: NextRequest) {
       avatarUrl: profile.picture ?? null,
       authProvider: "google-oauth",
     });
+
+    if (process.env.NODE_ENV === "production" && !isAuthSecretConfigured()) {
+      console.error(
+        "FileBolt: AUTH_SECRET environment variable is missing in production.",
+      );
+      return Response.redirect(
+        new URL("/login?error=missing-auth-secret", origin),
+      );
+    }
 
     await setSessionCookie({
       userId: user.id,

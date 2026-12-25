@@ -16,6 +16,10 @@ interface SignedSessionPayload extends SessionUser {
   exp: number;
 }
 
+export function isAuthSecretConfigured(): boolean {
+  return Boolean(process.env.AUTH_SECRET?.trim());
+}
+
 function getAuthSecret(): string {
   const configured = process.env.AUTH_SECRET?.trim();
   if (configured) return configured;
@@ -83,7 +87,13 @@ export function verifySessionToken(token: string): SessionUser | null {
   const [encoded, sig] = parts;
   if (!encoded || !sig) return null;
 
-  const expectedSig = signPayload(encoded);
+  let expectedSig: string;
+  try {
+    expectedSig = signPayload(encoded);
+  } catch (err) {
+    console.error("FileBolt session verification unavailable:", err);
+    return null;
+  }
   const sigBuf = Buffer.from(sig);
   const expectedBuf = Buffer.from(expectedSig);
   if (sigBuf.length !== expectedBuf.length) return null;
@@ -140,5 +150,11 @@ export async function getCurrentSession(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
+  if (process.env.NODE_ENV === "production" && !isAuthSecretConfigured()) {
+    console.error(
+      "FileBolt: AUTH_SECRET environment variable is missing in production.",
+    );
+    return null;
+  }
   return verifySessionToken(token);
 }

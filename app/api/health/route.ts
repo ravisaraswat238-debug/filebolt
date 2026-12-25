@@ -1,9 +1,14 @@
-import { isGoogleOAuthConfigured } from "@/lib/auth/session";
+import {
+  isAuthSecretConfigured,
+  isGoogleOAuthConfigured,
+} from "@/lib/auth/session";
 import { checkDatabaseHealth } from "@/lib/store";
 
 export async function GET() {
   const dbStatus = await checkDatabaseHealth();
-  const healthy = dbStatus !== "error";
+  const authSecretReady =
+    process.env.NODE_ENV !== "production" || isAuthSecretConfigured();
+  const healthy = dbStatus !== "error" && authSecretReady;
 
   return Response.json(
     {
@@ -15,6 +20,7 @@ export async function GET() {
             ? "postgresql"
             : "postgresql-unreachable",
       oauthConfigured: isGoogleOAuthConfigured(),
+      authSecretConfigured: authSecretReady,
       timestamp: new Date().toISOString(),
     },
     {

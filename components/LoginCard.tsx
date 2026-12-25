@@ -15,7 +15,11 @@ export function LoginCard({ errorCode }: { errorCode?: string }) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(
-    errorCode ? `Google sign-in failed (${errorCode}). Please try again.` : null,
+    errorCode === "missing-auth-secret"
+      ? "Server configuration error: AUTH_SECRET is missing. Add AUTH_SECRET to your hosting environment variables and redeploy."
+      : errorCode
+        ? `Google sign-in failed (${errorCode}). Please try again.`
+        : null,
   );
   const [submitting, setSubmitting] = useState(false);
 

@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import {
+  isAuthSecretConfigured,
   isLocalAuthEnabled,
   normalizeGmailAddress,
   setSessionCookie,
@@ -52,6 +53,16 @@ export async function POST(request: NextRequest) {
     0,
     80,
   );
+
+  if (process.env.NODE_ENV === "production" && !isAuthSecretConfigured()) {
+    return Response.json(
+      {
+        error:
+          "Server configuration is missing AUTH_SECRET. Add it in your hosting environment variables and redeploy.",
+      },
+      { status: 503 },
+    );
+  }
 
   try {
     const user = await upsertUser({
